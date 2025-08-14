@@ -1,0 +1,27 @@
+了解Interface类
+    核心参数：
+        fn：用户界面调用的函数，可以是任何Python函数（如音乐生成器、税务计算器、模型预测函数等）。
+        inputs：输入组件列表，数量需与函数参数数量匹配。
+        outputs：输出组件列表，数量需与函数返回值数量匹配。
+
+    特点：
+        支持多输入/输出：通过列表传递组件，顺序对应函数参数或返回值。
+        内置30+组件：如 gr.Textbox()、gr.Image()、gr.HTML() 等，专为大模型应用设计。
+        灵活性高：适用于简单到复杂的场景，是创建演示的强大工具。
+
+
+最常用的基础模块
+    应用界面：
+        gr.Interface：简易场景。
+        gr.Blocks：定制化场景。
+    输入输出组件：
+        gr.Image（图像）
+        gr.Textbox（文本框）
+        gr.DataFrame（数据框）
+        gr.Dropdown（下拉选项）
+        gr.Markdown
+        gr.Files。
+    控制组件：
+        gr.Button（按钮）。
+    布局组件：
+        gr.Tab（标签页）、gr.Row（行布局）、gr.Column（列布局）。

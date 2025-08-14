@@ -1,0 +1,20 @@
+[
+    {
+        "model": "deepseek-chat",
+        "api_key": "<请在这里填入你的DeepSeek API密钥>",
+        "base_url": "https://api.deepseek.com/v1",
+        "comment": "通用对话模型"
+    },
+    {
+        "model": "deepseek-coder",
+        "api_key": "<请在这里填入你的DeepSeek API密钥>",
+        "base_url": "https://api.deepseek.com/v1",
+        "comment": "代码专用模型"
+    },
+    {
+        "model": "deepseek-reasoner",
+        "api_key": "<请在这里填入你的DeepSeek API密钥>",
+        "base_url": "https://api.deepseek.com/v1",
+        "comment": "推理专用模型"
+    }
+]

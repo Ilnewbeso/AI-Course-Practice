@@ -1,0 +1,431 @@
+什么是LangChain？
+    LangChain is a framework for developing applications powered by language models. It enables applications that:
+        Are context-aware: connect a language model to sources of context
+            (prompt instructions, few shot examples, content to ground its response in, etc.)
+        Reason: rely on a language model to reason
+            (about how to answer based on provided context, what actions to take, etc.)
+
+    LangChain是一种用来帮助开发人员使用语言模型构建端到端应用程序的框架，包括一套完整的工具、组件和接口。
+    使用LangChain可以简化创建以LLM和聊天模型为基础的应用程序的过程。
+    它的实现是基于2022年10月发表的论文《ReAct：Synergizing Reasoning And Acting In Language Models》，俗称为ReAct论文。
+    论文提出了一种prompt技术，使得大模型能够先通过推理（reason）然后行动(act)。
+    这里的“推理”即使用chain-of-thought让模型自己生成思考过程，而“行动”即能够通过使用预定义工具集（例如能够搜索互联网）来“行动”。
+    这个思考+行动的组合被证明极大地提高了输出文本的质量，并使得大型语言模型能够回答处理一些更复杂的问题。
+
+ReAct实现原理
+    ReAct通过一段个prompt模板，来组织输入，提示大模型先进行推理，而后再进行行动。
+    prompt模板可以按以下方式进行组织：
+        Answer the following questions as best you can. You have access to the following tools:
+
+        {tools}
+
+        Use the following format:
+
+        Question: the input question you must answer
+        Thought: you should always think about what to do
+        Action: the action to take, should be one of [{tool_names}]
+        Action Input: the input to the action
+        Observation: the result of the action
+        ... (this Thought/Action/Action Input/Observation can repeat N times)
+        Thought: I now know the final answer
+        Final Answer: the final answer to the original input question
+
+        Begin!
+
+        Question: {input}
+        Thought:{agent_scratchpad}
+
+    其中，prompt需要输入三个参数：
+        tools: 包含每个工具的描述和参数。
+        tool_names: 包含所有工具名称。
+        agent_scratchpad: 包含以前的代理操作和工具输出作为字符串。
+
+LangChain框架的主要组成部分
+    LangChain Libraries(库)：包括了组件的接口和集成，以及链和代理的实现，目前有python版本和JavaScript版本
+    LangChain Templates(模板)：官方提供的适用于各种任务的参考架构
+    LangServe：用于将LangChain链部署为REST API的库
+    LangSmith：官方提供的开发者平台，可以调试、测试、评估和监控基于任何LLM构建的链，并与LangChain无缝集成。
+
+LangChain Expression Language (LCEL)
+    LangChain Expression Language(LCEL, LangChain表达式语言)是一种声明式的方法，可以容易的将组件链接起来。
+    LCEL语言的目的是为了简化组件的链接，使得开发者可以更加专注于业务逻辑的实现，而不是组件的链接。
+    通过LCEL，开发者可以将组件链接起来，形成一个链，然后将链部署为一个服务，供外部调用。
+
+    LCEL的核心能力包括：
+        流媒体支持(Streaming support)：可以处理流媒体数据，而不仅仅是文本。
+        异步支持(Async support)：可以异步执行，而不仅仅是同步执行。
+        优化的并行处理(Optimized parallel execution)：自动并行处理，以提高性能。
+        重试和回退机制(Retries and fallbacks)：可以在链的任何位置进行重试和回退。
+        访问中间结果(Access intermediate results)：可以访问链中间的任何结果。
+        输入和输出架构(Input and output schemas)：可以提供Pydantic模式和JSONSchema模式的输入和输出，便于验证。
+        无缝LangSmith集成(Seamless LangSmith tracing integration)：使用LCEL，步骤会自动记录到LangSmith中，便于调试和监控。
+        无缝LangServe集成(Seamless LangServe deployment integration)：使用LCEL创建的链都可以使用LangServe部署。
+
+            # 使用LCEL链式调用，这是LCEL定义链的方式，可以用简单拼接的方式实现chain的定义
+            chain = prompt | model | output_parser
+            # Invoke （调用chain操作）
+                # 调用链式调用，生成关于"ice cream"主题的中文笑话
+                chain.invoke("ice cream")
+            # Stream （流式操作）
+                #使用LCEL链式调用
+                # 遍历链式调用的流式输出，生成关于"ice cream"主题的中文笑话并逐块打印输出
+                for chunk in chain.stream("ice cream"):
+                    print(chunk, end="", flush=True)
+            # Batch （批量/并行处理）
+                #使用LCEL链式调用
+                # 使用链式调用批量处理多个主题，生成关于每个主题的中文笑话
+                chain.batch(["ice cream", "spaghetti", "dumplings"])
+            # Async （异步）
+                #使用LCEL链式调用
+                #异步调用
+                chain.ainvoke("ice cream")
+            # Logging （开启LangSmith，并查看logging）
+                import os
+                os.environ["LANGCHAIN_API_KEY"] = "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"
+                os.environ["LANGCHAIN_TRACING_V2"] = "true"
+                os.environ['LANGCHAIN_PROJECT'] = "langchain"
+                # 已经设置了系统环境变量，不需要再设置
+                # os.environ["LANGCHAIN_ENDPOINT"] = "https://api.smith.langchain.com"
+
+    对比 LCEL 和 手动实现的区别
+        特性	                     使用 LCEL（LangChain 表达式语言）	     手动实现
+        是否需要构建 Chain 对象	            ✅ 是	                         ❌ 否
+        是否支持 .stream() 方法	         ✅ 是（如果底层模型支持）	     ✅ 是（自己实现）
+        可控性	                          较低（封装好）	                 更高（可自定义）
+        学习成本	                      中等（需要熟悉 LangChain）	  较低（纯 Python + API）
+
+    LCEL实现原理
+        LCEL语言中使用的“|”称为管道运算符，通过这种方式，可以“直观地”构建整个逻辑链条，更快速书写且更易读。
+        但可能很多人第一次见到这种用法，很难理解，其实这是面向对象编码中的运算符重载，可以对运算符，进行自定义，使其实现额外的功能。
+        下面我们可以模拟langchain的调用方式，自己构建一个管道运算符。
+
+核心组件
+    LangChain提供了标准的、可扩展的接口和外部集成，最主要包括：Model I/O、Retrieval、Agents等。
+    下面将对这些组件进行重点介绍。以下程序主要来自于官方文档，采用0.0.350版本的langchain库。
+
+    Model I/O
+        Model I/O是LangChain的核心组件，它提供了一种标准的接口，用于将语言模型与其他组件集成。
+        主要包括4个部分：Prompts、Chat models、LLMs和Output parsers。
+
+        Prompts 提示：语言模型的提示是用户提供的信息，用于指导模型生成响应。
+                      提示可以是文本、聊天消息、图像、视频、音频或其他任何内容。
+                      Prompts 提供了一种标准的接口，用于将提示与语言模型集成。
+                      Prompts 有助于将用户输入和其他动态信息转换为适合语言模型的格式。
+                      LangChain提供了许多类和函数来辅助创建和使用Prompts。
+
+        包括Prompt templates和Example selectors两大类:
+            Prompt templates是LangChain提供的创建和使用提示模板的工具，
+            除一些常用的默认模板外，还支持将提示连接到特征库、自定义模板、设置输出格式、从文件加载提示等功能；
+            而当输入的提示信息量较大时，可以使用Example selectors来动态的选择提示信息，以便于模型更好的理解用户的输入，
+            包括自定义选择器、基于长度的选择器、基于MMR的选择器、基于相似度的选择器等。
+
+                ①使用PromptTemplate来创建字符串提示模板：
+                    默认使用str.format的方式进行格式化
+                    # 使用PromptTemplate类的from_template方法创建一个模板
+                    prompt_template = PromptTemplate.from_template(
+                        "Tell me a {adjective} joke about {content} in Chinese."
+                    )
+
+                    adjective = "funny"
+                    content = "chickens"
+                    examp = f"Tell me a {adjective} joke about {content} in Chinese."
+                    print(examp)
+                    # 格式化模板，替换adjective为"funny"，content为"chickens"
+                    prompt = prompt_template.format(adjective="funny", content="chickens")
+                    print(prompt)
+
+
+                    # 创建处理链，包括prompt_template、model和output_parser
+                    chain = prompt_template | model | output_parser
+                    # 调用处理链，传入一个包含"adjective"和"content"键的字典作为输入
+                    chain.invoke({"adjective": "funny", "content": "chickens"})
+
+
+                    # 创建处理链，包括prompt_template、model和output_parser
+                    chain = prompt_template | model | output_parser
+                    # 调用处理链，传入一个空字典作为输入
+                    chain.invoke({})
+
+                ②使用ChatPromptTemplate创建聊天消息提示模板：
+                    # 从消息列表创建ChatPromptTemplate实例
+                    chat_template = ChatPromptTemplate.from_messages(
+                        [
+                            ("system", "You are a helpful AI bot. Your name is {name}."),
+                            ("human", "Hello, how are you doing {name}?"),
+                            ("ai", "I'm doing well, thanks!"),
+                            ("human", "{user_input}"),
+                        ]
+                    )
+                    # 格式化消息模板，传入name和user_input参数，并将结果存储在messages变量中
+                    messages = chat_template.format_messages(name="Bob",user_input="What is your name?")
+                    messages
+
+                    # 创建处理链，包括chat_template、model和output_parser
+                    chain = chat_template | model | output_parser
+
+                    # 调用处理链，传入包含name和user_input键值对的字典作为输入
+                    chain.invoke({"name":"Zoey","user_input":"你的名字是什么"})
+
+                ③使用FewShotPromptTemplate创建聊天用于few-shot的提示模板：
+                    首先定义一个few-shot的示例列表：
+                        from langchain_core.prompts.few_shot import FewShotPromptTemplate
+                        from langchain_core.prompts.prompt import PromptTemplate
+                        # 定义包含问题和答案的示例列表
+                        examples = [
+                        {
+                            "question": "Who lived longer, Muhammad Ali or Alan Turing?",
+                            "answer":
+                        """
+                        Are follow up questions needed here: Yes.
+                        Follow up: How old was Muhammad Ali when he died?
+                        Intermediate answer: Muhammad Ali was 74 years old when he died.
+                        Follow up: How old was Alan Turing when he died?
+                        Intermediate answer: Alan Turing was 41 years old when he died.
+                        So the final answer is: Muhammad Ali
+                        """
+                        },
+                        {
+                            "question": "When was the founder of craigslist born?",
+                            "answer":
+                        """
+                        Are follow up questions needed here: Yes.
+                        Follow up: Who was the founder of craigslist?
+                        Intermediate answer: Craigslist was founded by Craig Newmark.
+                        Follow up: When was Craig Newmark born?
+                        Intermediate answer: Craig Newmark was born on December 6, 1952.
+                        So the final answer is: December 6, 1952
+                        """
+                        },
+                        {
+                            "question": "Who was the maternal grandfather of George Washington?",
+                            "answer":
+                        """
+                        Are follow up questions needed here: Yes.
+                        Follow up: Who was the mother of George Washington?
+                        Intermediate answer: The mother of George Washington was Mary Ball Washington.
+                        Follow up: Who was the father of Mary Ball Washington?
+                        Intermediate answer: The father of Mary Ball Washington was Joseph Ball.
+                        So the final answer is: Joseph Ball
+                        """
+                        },
+                        {
+                            "question": "Are both the directors of Jaws and Casino Royale from the same country?",
+                            "answer":
+                        """
+                        Are follow up questions needed here: Yes.
+                        Follow up: Who is the director of Jaws?
+                        Intermediate Answer: The director of Jaws is Steven Spielberg.
+                        Follow up: Where is Steven Spielberg from?
+                        Intermediate Answer: The United States.
+                        Follow up: Who is the director of Casino Royale?
+                        Intermediate Answer: The director of Casino Royale is Martin Campbell.
+                        Follow up: Where is Martin Campbell from?
+                        Intermediate Answer: New Zealand.
+                        So the final answer is: No
+                        """
+                        }
+                        ]
+
+                    然后创建一个few-shot的格式化器（formatter）：
+                        # 创建PromptTemplate实例，指定输入变量为"question"和"answer"，定义模板格式为"Question: {question}\n{answer}"
+                        example_prompt = PromptTemplate(input_variables=["question", "answer"], template="Question: {question}\n{answer}")
+                        # 格式化并打印第一个示例的问题和答案内容
+                        print(example_prompt.format(**examples[0]))
+
+                    最后将示例和格式化器传入FewShotPromptTemplate中：
+                        # 创建FewShotPromptTemplate实例，传入示例列表、示例模板、后缀和输入变量
+                        prompt = FewShotPromptTemplate(
+                            examples=examples,
+                            example_prompt=example_prompt,
+                            suffix="Question: {input}",
+                            input_variables=["input"]
+                        )
+                        # 格式化并打印输入问题"Who was the father of Mary Ball Washington?"的答案
+                        print(prompt.format(input="Who was the father of Mary Ball Washington?"))
+
+                        # 创建处理链，依次包含prompt、model和output_parser
+                        chain = prompt | model | output_parser
+                        # 调用处理链，输入问题"万达老板的儿子叫什么"并获取输出
+                        chain.invoke({"input":"万达老板的儿子叫什么"})
+
+                ④创建一个基于长度的ExampleSelector
+                ⑤创建一个自定义的ExampleSelector
+
+    Retrieval
+        许多LLM应用程序需要使用特定数据，如专业数据或者特属于用户的数据，这些数据通常不在模型的训练集中，即模型本身不具备相关的知识。目前解决这个问题的主要方法是通过检索增强生成（RAG）来来实现。通过检索外部数据，
+        在获取与Prompt相关性强的内容，将其与Prompt一起传递给LLM，在LangChain中，这个过程由Retrieval组件来实现。
+
+            Document loaders 文档加载器：LangChain提供了100多种文档加载器，支持各种类型文档的加载（如HTML、PDF、代码等），也支持不同来源的文档加载（如私有存储、公共网站等）
+            Document transformers 文档转换器：LangChain提供多种不同的转换算法，用于将原始文档转换（拆分或分块），以便更好获取与Prompt相关的内容
+            Text embedding models 文本嵌入模型：LangChain提供了超过25种的embedding模型，用于将文档转换为向量
+            Vector stores 向量存储：使用向量存储（或向量数据库），可以更快的检索相关的文档，LangChain提供了50种以上的向量存储
+            Retrievers 检索器：除了基本的语义搜索外，LangChain还提供了多种检索算法，如父文档检索器（Parent Document Retriever）、自查询检索器（Self Query Retriever）、检索器组合（Ensemble Retriever）等
+            Indexing 索引：LangChain还可以通过索引的方式来提高检索效率
+    
+    Agents
+        AI领域中的agent通常指一种旨在与现实世界交互的实体，该实体包括AI核心、感知器、作用器等部件，
+        通常也翻译为智能体，如“阿法狗”（alphaGO）就是一个agent。 
+        LangChain中的Agents类，提供了一套完整的工具和方法，可快速构建agent。
+        这里我们讨论的Agents其AI核心为大语言模型。
+
+        Agents智能体的核心思想是使用语言模型来推动决策执行。
+        Agent可以访问一组工具，并可以根据用户输入决定调用哪个工具。相关的主要概念包括：
+            Agent：应用程序的逻辑核心，主要由LLM和prompt赋能，它接受用户输入以及代理以前执行的步骤列表，并返回AgentAction（代理动作）或AgentFinish（代理完成）。
+            Tools：是指Agents可以执行的操作，这取决于APP想要实现什么功能
+            Toolkits：对某些问题，LangChain提供了一些相关工具
+            AgentExecutor：是agent的运行时（runtime），它将代理和工具列表包装在一起。它负责迭代运行代理，直到满足停止条件。
+
+                AgentAction：代理动作，是指代理执行的操作，如调用工具、执行其他代理等
+                AgentFinish：代理完成，是指代理执行完毕，不再执行其他操作
+                intermediate_steps：中间步骤，是指代理执行的中间步骤，如调用工具、执行其他代理等
+
+                    from langchain.agents.format_scratchpad import format_to_openai_function_messages
+                    from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
+                    # 创建代理
+                    agent = (
+                        {
+                            # 定义输入的处理方式
+                            "input": lambda x: x["input"],       
+                            # 定义 agent_scratchpad 的处理方式，将中间步骤格式化为 OpenAI 函数消息
+                            "agent_scratchpad": lambda x: format_to_openai_function_messages(
+                                x["intermediate_steps"]
+                            ),
+                        }
+                        | prompt
+                        | llm_with_tools
+                        | OpenAIFunctionsAgentOutputParser()
+                    )
+
+                    # 调用代理并传入输入信息和中间步骤
+                    agent.invoke({"input": "how many letters in the word qwksjfedsazxc?", "intermediate_steps": []})
+
+    Memory
+        大多数 LLM 应用程序都有一个对话界面。对话的一个重要组成部分是能够引用对话中较早介绍的信息。 
+        至少，对话系统应该能够直接访问过去消息的某些窗口。 
+        一个更复杂的系统需要有一个不断更新的世界模型，这允许它做一些事情，
+        比如维护有关实体及其关系的信息。
+        我们将这种存储有关过去交互信息的能力称为“记忆”。
+        Memory在Langchain中的作用如下图所示。
+
+        记忆系统需要支持两个基本动作：读取和写入。每条链都定义了一些执行逻辑，这些逻辑需要某些输入。 其中一些输入直接来自用户，但其中一些输入可能来自内存。 在给定的运行中，一条链将与其内存系统交互两次，分别是：
+
+        在接收到初始用户输入之后，但在执行核心逻辑之前，链将从其内存系统中读取并增加用户输入。
+        在执行核心逻辑之后，但在返回答案之前，链会将当前运行的输入和输出写入内存，以便在将来的运行中引用它们。
+        下面用一个简单的示例来展示Memory的使用
+
+        使用手动添加的方式将信息加入到内存，并记录为'history'
+            from langchain.memory import ConversationBufferMemory
+            # 创建对话缓存记忆实例
+            memory = ConversationBufferMemory(memory_key="chat_history", return_messages=True)
+            # 向对话记忆中添加用户消息
+            memory.chat_memory.add_user_message("hi!")
+            # 向对话记忆中添加AI消息
+            memory.chat_memory.add_ai_message("what's up?")
+            # 加载记忆变量
+            memory.load_memory_variables({})
+
+        也可以对记忆进行命名
+            # 创建指定键值的对话缓存记忆实例
+            memory = ConversationBufferMemory(memory_key="chat_history")
+            # 向对话记忆中添加用户消息
+            memory.chat_memory.add_user_message("hi!")
+            # 向对话记忆中添加AI消息
+            memory.chat_memory.add_ai_message("what's up?")
+            memory.load_memory_variables({})
+        
+        端到端示例：
+            from langchain.chat_models import ChatOpenAI
+            from langchain.prompts import (
+                ChatPromptTemplate,
+                MessagesPlaceholder,
+                SystemMessagePromptTemplate,
+                HumanMessagePromptTemplate,
+            )
+            from langchain.chains import LLMChain
+            from langchain.memory import ConversationBufferMemory
+
+
+            # 初始化ChatOpenAI模型
+            llm = ChatOpenAI()
+            # 创建对话提示模板
+            prompt = ChatPromptTemplate(
+                messages=[
+                    SystemMessagePromptTemplate.from_template(
+                        "You are a nice chatbot having a conversation with a human."
+                    ),
+                    # 这里的`variable_name`必须与记忆中的对应
+                    MessagesPlaceholder(variable_name="chat_history"),
+                    HumanMessagePromptTemplate.from_template("{question}")
+                ]
+            )
+            # 注意我们设置`return_messages=True`以适配MessagesPlaceholder
+            # 注意`"chat_history"`与MessagesPlaceholder名称对应
+            memory = ConversationBufferMemory(memory_key="chat_history", return_messages=True)
+            # 创建LLMChain实例，用于处理对话
+            conversation = LLMChain(
+                llm=llm,
+                prompt=prompt,
+                verbose=True,
+                memory=memory
+            ) 
+        现在可以进行多轮对话了：
+            # 注意我们只传入`question`变量 - `chat_history`由记忆填充
+            conversation({"question": "hi"})
+            conversation({"question":"can you tell me a joke about apple and doctor?"})
+            conversation({"question":"That's funny! please tell me another"})
+
+    Callbacks
+        LangChain提供了一个回调系统，允许您连接到LLM应用程序的各个阶段。
+        这对于日志记录、监视、流式处理和其他任务非常有用。
+        您可以使用整个 API 中可用的参数来订阅这些事件。
+        此参数是处理程序对象的列表，这些对象应实现下面更详细地描述的一个或多个方法。 
+
+LangChain的使用场景：
+    聊天机器人
+        聊天机器人是LLM最常见的应用，除了LLM的提示回复功能外，还应该具有记忆和检索的功能。记忆是指能记住过去的交互情况，检索则是要能够向机器人提供最新的或特定领域的信息。
+
+        聊天模型界面基于消息而不是原始文本。聊天需要考虑以下几个重要因素：
+            chat model：即一个基础的LLM
+            prompt template：用于将默认消息、用户输入、聊天历史记录和其他检索上下文的提示等内空组合成一个prompt
+            memory：记忆功能
+            Retriever：检索系统，这部分对于构建具有专业能力的机器人十分重要
+
+    基于结构化数据的问答：
+        可以使用LangChain提供的工具来与SQL数据库进行交互
+            Build SQL queries：基于用户的自然语言提问
+            Query a SQL database：使用链来创建和执行查询语句
+            Interact with a SQL database：使用agent实现强大灵活的查询
+
+同步与异步（1.一、LangChain Expression Language）
+    异步支持就是指可以同时执行多个任务，不需要等待当前任务完成再执行下一个任务。它和同步执行相反，同步执行是一个任务执行完成后才能执行下一个任务。
+
+    实际例子
+        假设你要下载一部电影和听音乐。如果使用异步支持，你可以同时下载电影和听音乐，而不需要等待电影下载完成再开始听音乐。这样可以提高效率，节省时间。
+
+    一个实际例子是在人工智能领域中，当我们训练一个神经网络模型时，可以使用异步支持来同时处理多个数据批次，加快模型的训练速度。这样可以更快地获得模型的结果，提高模型的效率和性能。
+
+并行（1.一、LangChain Expression Language）
+    “并行”是指同时进行多项任务或操作的能力。在人工智能领域中，“优化的并行处理”是指通过自动并行处理来提高性能，即同时执行多个任务以加快整体处理速度。
+
+    实际例子
+        假设有一个计算机程序需要同时处理多个数据集，如果使用优化的并行处理技术，程序可以同时处理多个数据集，而不是依次处理每个数据集，这样可以大大提高程序的效率和速度。
+
+    举个例子，假设有一个图像识别程序，它需要识别1000张图片。如果使用优化的并行处理技术，程序可以同时处理多张图片，而不是一张一张地处理，这样可以更快地完成所有图片的识别工作。
+    这样就实现了在提高性能的同时，提高了整体的处理速度。
+
+Pydantic（1.一、LangChain Expression Language）
+    Pydantic 是一个用于数据验证和设置管理的 Python 库。它通过 Python 类型注解来定义数据模型，并提供了强大的数据验证功能。Pydantic 的主要目标是确保数据在输入和输出时的一致性和有效性。它广泛应用于各种 Python 项目中，特别是在需要处理复杂数据结构和确保数据完整性的场景中。
+
+    Pydantic 的核心功能包括：
+        数据验证：确保输入数据符合预定义的类型和结构。
+        序列化：将复杂的数据结构转换为 Python 数据类型，便于处理和传输。
+        错误处理：提供详细的错误信息，帮助开发者快速定位和修复问题。
+        配置管理：支持通过环境变量等方式管理配置，提高应用的可配置性。
+
+装饰器
+    装饰器是一种编程设计模式，它可以在不修改被装饰对象源代码的情况下，为其添加额外的功能或对其行为进行修改。
+
+    实际例子
+        比如在 Python 中，装饰器是一个函数，它接收另一个函数作为参数，并返回一个新的函数。新函数通常会在原函数执行前后添加一些特定的操作，比如日志记录、性能计时、权限验证等。
+        装饰器使得代码更具灵活性和可扩展性，能够将通用的功能以一种简洁的方式应用到多个函数上。
+

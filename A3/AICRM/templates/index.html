@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>SeaChatInterview AI CRM</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: auto;
+            padding: 20px;
+        }
+        input, textarea, button {
+            width: 100%;
+            margin-top: 10px;
+            padding: 10px;
+            font-size: 16px;
+        }
+        .message {
+            border: 1px solid #ccc;
+            padding: 10px;
+            margin-top: 10px;
+            white-space: pre-wrap;
+        }
+        .user {
+            background-color: #e0f7fa;
+        }
+        .bot {
+            background-color: #f1f8e9;
+        }
+    </style>
+</head>
+<body>
+
+<h2>SeaChatInterview AI CRM - 智能客服系统</h2>
+
+<label>手机号码:</label>
+<input type="text" id="phone" placeholder="请输入您的手机号">
+
+<label>您的问题:</label>
+<textarea id="query" rows="4" placeholder="输入您的问题..."></textarea>
+
+<button onclick="sendMessage()">发送消息</button>
+<button onclick="getHistory()">查看聊天历史</button>
+<button onclick="getUserInfo()">获取用户信息</button>
+
+<div id="output"></div>
+
+<script>
+    const output = document.getElementById('output');
+
+    function clearOutput() {
+        output.innerHTML = '';
+    }
+
+    function displayMessage(role, content) {
+        const div = document.createElement('div');
+        div.className = `message ${role === 'user' ? 'user' : 'bot'}`;
+        div.textContent = role === 'user' ? `您: ${content}` : `AI: ${content}`;
+        output.appendChild(div);
+    }
+
+    function sendMessage() {
+        const phone = document.getElementById('phone').value.trim();
+        const query = document.getElementById('query').value.trim();
+
+        if (!phone || !query) {
+            alert("请填写手机号和问题");
+            return;
+        }
+
+        displayMessage('user', query);
+
+        // 使用 fetch 发送 POST 请求
+        fetch('/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone_number: phone, query: query })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                displayMessage('bot', data.response);
+            } else {
+                alert("出错了：" + data.error);
+            }
+        });
+    }
+
+    function getHistory() {
+        const phone = document.getElementById('phone').value.trim();
+        if (!phone) {
+            alert("请输入手机号");
+            return;
+        }
+
+        fetch(`/history/${phone}`)
+            .then(res => res.json())
+            .then(data => {
+                clearOutput();
+                if (data.success) {
+                    data.chat_history.forEach(entry => {
+                        displayMessage('user', entry.query);
+                        displayMessage('bot', entry.response);
+                    });
+                } else {
+                    alert("无法获取历史记录：" + data.error);
+                }
+            });
+    }
+
+    function getUserInfo() {
+        const phone = document.getElementById('phone').value.trim();
+        if (!phone) {
+            alert("请输入手机号");
+            return;
+        }
+
+        fetch(`/user/${phone}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert("用户信息: " + JSON.stringify(data.user_info));
+                } else {
+                    alert("用户不存在或出错");
+                }
+            });
+    }
+</script>
+
+</body>
+</html>

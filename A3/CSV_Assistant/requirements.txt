@@ -1,0 +1,31 @@
+# CSV助手项目依赖
+# 核心框架
+langchain==0.3.26
+langchain-openai==0.3.17
+langchain-community==0.3.27
+langchain-experimental==0.0.49
+
+# 数据处理
+pandas==2.2.3
+numpy==2.2.4
+
+# Web界面
+streamlit==1.44.0
+
+# 数据可视化
+plotly==6.2.0
+
+# 环境变量管理
+python-dotenv==1.0.0
+
+# HTTP请求
+requests==2.31.0
+
+# 类型提示
+typing-extensions==4.12.0
+
+# 数据验证
+pydantic==2.10.0
+
+# 其他依赖
+openai==1.79.0 
